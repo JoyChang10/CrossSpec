@@ -1,6 +1,6 @@
 # CrossSpec — Implementation tasks
 
-Status: initial task queue; no implementation completed or verified.
+Status (2026-11-28): Task 1.1 accepted; Task 1.2 implementation and local import reported complete, pending owner confirmation of local outputs. Tasks 1.3–1.6 require explicit assignment.
 
 ## How to use this file
 
@@ -14,80 +14,24 @@ Status: initial task queue; no implementation completed or verified.
 
 | ID | Task | Status | Dependency |
 | --- | --- | --- | --- |
-| 1.1 | Repository and development environment setup | Ready for assignment | None |
-| 1.2 | DLC feasibility, acquisition and consolidation | Specified; awaiting assignment | 1.1 |
-| 1.3 | Data exploration and source coverage review | Tentative | 1.2 outcome (including skipped) |
-| 1.4 | Manufacturer document collection | Tentative | 1.1; source permission checks |
-| 1.5 | Document inspection and extraction pilot | Tentative | 1.4 pilot |
-| 1.6 | Catalog construction, validation and expansion | Tentative | 1.5 |
+| 1.1 | Repository and development environment setup | Completed | None |
+| 1.2 | DLC feasibility, acquisition and consolidation | Implementation complete; acceptance pending | 1.1 |
+| 1.3 | Data exploration and source coverage review | Ready after prerequisites | 1.2 acceptance or documented skip; profiling permission |
+| 1.4 | Manufacturer document collection | Ready for assignment | 1.1; source permission checks |
+| 1.5 | Document inspection and extraction pilot | Specified; awaiting pilot | 1.4 pilot |
+| 1.6 | Catalog construction, validation and expansion | Conditional specification | 1.5; owner-approved schema |
 
 ## Active / ready work
 
-### Task 1.1 — Repository and development environment setup
-
-**Objective:** Create a minimal, reproducible Python workspace for Phase 1. No data acquisition or application implementation in this task.
-
-**Reference:** `PROJECT_PLAN.md`, Phase 1, §1.1; `AGENTS.md`.
-
-**Requirements**
-
-1. Inspect the working directory. Initialize Git if necessary; preserve existing files and history. Place the supplied `AGENTS.md` at the root and the supplied planning files in `docs/` without rewriting them. Avoid overwriting existing files or creating a nested repository.
-2. Establish the following initial layout. Create directories locally; use safe placeholder files only where needed to retain empty directories in Git.
-
-   ```text
-   CrossSpec/
-   ├── AGENTS.md
-   ├── README.md
-   ├── .gitignore
-   ├── requirements.txt
-   ├── docs/
-   │   ├── PROJECT_PLAN.md
-   │   ├── TASKS.md
-   │   └── PROGRESS.md
-   ├── data/
-   │   ├── raw/
-   │   │   └── dlc/
-   │   ├── processed/
-   │   │   └── dlc/
-   │   └── validation/
-   ├── notebooks/
-   ├── src/
-   │   ├── ingestion/
-   │   └── extraction/
-   └── tests/
-   ```
-
-3. Select an installed, supported Python 3 version compatible with the initial dependencies; record the exact version. Create a local `.venv`. Add the initial dependencies specified in the plan (PyMuPDF, pdfplumber, pandas, Pydantic, DuckDB), plus pytest and the minimal CSV/Excel and HTTP dependencies needed for the next task (e.g. openpyxl and requests). Record tested dependency versions; avoid heavy ML libraries at this stage.
-4. Configure `.gitignore` for virtual environments, caches, secrets, local raw/processed/validation data, restricted derivatives and generated artifacts. Default to excluding data files unless explicitly cleared for release. Allow synthetic fixtures and safe templates only. Do not include any real credential in examples.
-5. Create a concise README covering scope, setup, dependency installation, test commands and the current implementation status. Include Windows PowerShell instructions and portable alternatives where useful. State explicitly that no live product data has been acquired yet.
-6. Initialize `docs/PROGRESS.md` with a Task 1.1 entry containing status, files changed, decisions, commands, test results, blockers and recommended next step, per `AGENTS.md`.
-
-**Deliverables:** Initial local Git workspace, directory structure, environment, dependency list, README, ignore rules, progress log and a minimal smoke test.
-
-**Acceptance criteria**
-
-- Git is initialized or an existing repository is preserved; supplied planning files are in the intended locations and unchanged in content.
-- The documented environment setup succeeds, or any installation blocker is reported with the failed command and error. Initial dependencies can be imported in the environment; the smoke test runs using `python -m pytest`.
-- `git check-ignore` confirms representative secret and restricted-data paths are ignored. No sensitive or real product data is tracked.
-- README and progress log reflect actual setup results. Do not label setup complete if critical checks remain unverified.
-
-**Remote repository setup**
-
-- Initialize the local Git repository and create a private GitHub repository named `CrossSpec`.
-- Configure the remote origin and default branch.
-- Verify `.gitignore` before staging any files.
-- Commit the initial project structure and documentation.
-- Push the initial commit to GitHub.
-- Verify that the local and remote repositories are synchronized.
-- If GitHub authentication or repository creation is unavailable, report the blocker and provide the necessary manual setup commands.
-
-**Out of scope:** Obtaining data or API credentials, building the extraction pipeline, implementing subsequent tasks, or deploying the application.
+Tasks 1.3 and 1.4 are independent and may be assigned together. If DLC profiling is blocked, continue independent manufacturer collection when assigned. Maintain separate progress entries; do not start later tasks automatically.
 
 ### Task 1.2 — DLC feasibility, acquisition and consolidation
 
 **Objective:** Determine whether authorized DLC SSL QPL data can be used for private exploration or validation, and build a reusable Python importer that combines permitted exports into one local dataset. DLC is optional; the independently collected manufacturer corpus remains the basis of the demo.
 
 **Reference:** `PROJECT_PLAN.md`, Phase 1, §1.2(B).
+
+**Current state:** Owner reports 8,519 filtered search results, a 2,500-record per-export limit and five XLSX batches with possible CCT overlap. PROGRESS.md reports permission for local inspection/consolidation, duplicate-header resolution, successful reproducible import and 15 passing tests. API mode is deferred. Before acceptance, confirm local `dlc_products.csv` and `validation.summary.json` exist, verify successful import and reconciled counts, and record export date, filters and limit locally. Compare unique IDs with 8,519 as a reference, not a required count. Do not rewrite working code solely for acceptance.
 
 **Before handling real data**
 
@@ -129,17 +73,74 @@ python -m pytest tests/test_dlc_acquisition.py
 
 **Out of scope:** Automated browser scraping, paid subscriptions, public redistribution, manufacturer-document extraction, catalog entity resolution, search/retrieval, LangGraph and LoRA.
 
-## Upcoming — tentative, not authorized
+### Task 1.3 — DLC data exploration and source coverage review
 
-| ID | Planned outcome | Project plan reference |
-| --- | --- | --- |
-| 1.3 | Profile any authorized DLC export: fields, missingness, manufacturer/model/family coverage, parent/child structure, category/size filtering feasibility and permitted usefulness. If DLC is skipped, assess manufacturer discovery sources instead. Decide next acquisition steps from evidence. | §1.2 |
-| 1.4 | Review manufacturer permissions, discover category-level catalogs and collect the initial 6–10 datasheets from at least 3 manufacturers. Record URLs, revisions, model identifiers, checksums and provenance. Design permitted expansion strategy. | §1.2(A,C) |
-| 1.5 | Inspect PDF layouts, ordering codes and configuration tables. Test page/table parsing and manually transcribe 10–20 gold configurations with evidence. Record ambiguities. | §§1.3–1.5 |
-| 1.6 | Finalize product/configuration/evidence schema, implement extraction and validation, persist the pilot, then expand the permitted corpus toward 100–200 distinct product families if feasible. Report actual coverage, extraction errors and limitations. | §§1.4–1.5; Phase 1 exit criteria |
+**Objective:** Assess the coverage, granularity and limitations of DLC for permitted private validation, not as the demo catalog.
 
-Detailed requirements and acceptance criteria for these tasks will be added by the owner based on preceding results. Phase 2 onward remains in `PROJECT_PLAN.md`; do not implement until separately assigned.
+**Prerequisites:** Confirm Task 1.2 output and reconciliation or document a skip. Verify permission covers profiling and intended validation, not just consolidation. If unclear, stop real-data analysis and report the blocker; Task 1.4 can proceed independently.
+
+**Requirements**
+1. Profile dimensions, actual headers, observed types, missingness and parsing failures. Keep the consolidated CSV unchanged; use explicit field mappings.
+2. Identify manufacturer, brand, model, product ID and family/parent-child fields where present. Report distinct counts, manufacturer coverage, missing identifiers and repeated/conflicting IDs separately. Do not equate rows with independent families or valid configurations.
+3. Review category, size and CCT distributions. Compare reported CCT against recorded export filters using provenance where possible; quantify overlaps and anomalies without guessing their cause. Reconcile unique IDs with the reported 8,519 search results and document uncertainty.
+4. Map fields to the planned catalog schema. Assess completeness of wattage, lumens, CCT, CRI, voltage, dimming, dimensions, mounting and source links. Distinguish tested/reported values and selectable settings where documented; identify missing configuration evidence.
+5. Recommend whether DLC is useful for authorized validation and whether further acquisition is warranted. Do not use DLC to seed the independent demo corpus without separate permission.
+
+**Deliverables:** `src/ingestion/dlc_profiling.py`, synthetic tests, local `data/processed/dlc/profiling_report.json`; optional exploration notebook (untracked if restricted).
+
+**Acceptance:** Reproducible report or documented blocker; counts, denominators and field mappings traceable; family/configuration limitations explicit; source unchanged; no restricted records or derivatives committed. No training or search implementation.
+
+### Task 1.4 — Manufacturer document discovery and collection
+
+**Objective:** Independently acquire original specification PDFs for commercial recessed 2 × 4 ft LED troffers.
+
+**Requirements**
+1. Verify category catalogs and pilot/discovery links in plan §1.2(A,C). Use distributor listings only for discovery, then locate original manufacturer documents. Do not use DLC records for discovery without permission.
+2. Check collection, processing, intended demo use and redistribution permissions per source. Record URL, date, allowed uses, decision and method in local `data/source_permissions.csv`. Skip unclear sources or request approval; use manual downloads where automation is not allowed.
+3. Implement a reusable downloader for permitted explicit PDF URLs using timeouts, bounded retries, rate limits and safe filenames. Validate HTTP responses, PDF signature/readability and scope; preserve originals and log failures. No unrestricted crawling or access-control bypass.
+4. Maintain `data/manufacturer_manifest.csv`: document ID, manufacturer, family/model, exact URL, retrieval date, revision if known, filename, SHA-256, inclusion and permission status. Deduplicate identical bytes while retaining source references and differing revisions.
+5. Collect 6–10 distinct pilot PDFs from at least three manufacturers, including fixed and selectable products where available. Identify an expansion path toward 100–200 distinct families; defer bulk expansion until pilot validation.
+
+**Deliverables:** `src/ingestion/manufacturer_acquisition.py`, synthetic/mocked tests, local PDFs in `data/raw/manufacturers/`, manifest, permission record and collection summary.
+
+**Acceptance:** Pilot coverage verified or shortfall reported; every accepted PDF traceable, readable and in scope; reruns avoid redundant copies; failures logged; tests cover failed requests, invalid PDFs and duplicates; restricted material stays untracked.
+
+### Task 1.5 — Document inspection and extraction pilot
+
+**Objective:** Measure extraction quality and determine how to represent valid configurations before scaling.
+
+**Requirements**
+1. Visually inspect at least one PDF per pilot manufacturer. Record layouts, ordering codes, performance tables, footnotes, units, fixed/selectable attributes and dependencies between settings.
+2. Extract page text with PyMuPDF and tables with pdfplumber; retain document ID, one-based page and table/row locator. Record parsing failures.
+3. Manually transcribe 10–20 reference configurations with source evidence, including fixed and selectable examples where possible. Owner reviews reference records independently of programmatic outputs.
+4. Extract candidate manufacturer/model/family, dimensions, mounting, watts, lumens, CCT, CRI, voltage and dimming where documented. Preserve raw values, units, qualifiers and unknowns; never create unsupported combinations.
+5. Compare extraction against reference records by attribute: correct/compared, missing and incorrect counts. Investigate mismatches, log manual corrections separately and recommend schema changes. Justify any OCR/LLM extraction; obtain approval before paid/external processing or major design changes.
+
+**Deliverables:** `src/extraction/pdf_parser.py`, pilot `specification_extractor.py` or equivalent, synthetic tests, local `data/validation/gold_configurations.csv`, comparison report and issue log; optional notebook with restricted outputs untracked.
+
+**Acceptance:** Owner-reviewed gold set; populated matching attributes traceable to pages; measured extraction accuracy with denominators; unsupported combinations rejected and ambiguities not guessed; reproducible pilot and schema recommendations. No corpus expansion or retrieval yet.
+
+### Task 1.6 — Catalog construction, validation and expansion (conditional)
+
+**Objective:** Build a queryable, configuration-aware manufacturer catalog for Phase 2. Final schema and extraction approach require owner approval after Task 1.5.
+
+**Requirements**
+1. Finalize Pydantic models and DuckDB tables for documents, products, configurations and attribute evidence per plan §1.4. Use stable IDs, explicit foreign keys and distinct model/family/configuration identities.
+2. Normalize units and documented options/ranges; preserve raw values, qualifiers, evidence and unknowns. Validate metadata, unique IDs, referential integrity, positive values and supported combinations. Separate verified, conflicting and incomplete observations.
+3. Persist reproducible pilot catalog and CSV/JSONL exports with correction log. Compare against reviewed gold records and investigate all mismatches before accepting verified pilot records.
+4. After pilot checks pass, expand permitted sources toward 100–200 distinct families if feasible. Report actual manufacturer/family/model/configuration counts, extraction quality and shortfalls; preserve revision and source history.
+5. Only if separately permitted, compare DLC against like-for-like configurations using normalized manufacturer and exact model IDs. Log conflicts; do not blindly merge or incorporate DLC into the demo corpus.
+
+**Deliverables:** `src/catalog/` schema, normalization, validation and database/build modules or equivalent; `tests/test_catalog.py`; local `data/processed/crossspec.duckdb`, catalog exports and Phase 1 coverage/quality report.
+
+**Acceptance:** Reproducible catalog load and passing integrity tests; pilot meets plan exit criteria (3 manufacturers, 6–10 PDFs, 10–20 verified configurations) or owner-approved scope revision; no unresolved contradictions or unsupported settings in verified records; evidence for populated matching attributes; actual expansion coverage reported; no restricted content in demo corpus.
+
+## Later phases
+
+Phase 2 onward remains in PROJECT_PLAN.md. Specify and assign later tasks after Phase 1 exit review. No search, LangGraph or LoRA implementation authorized here.
 
 ## Completed / archived
 
-None yet. After owner review, move completed task IDs here with outcome, completion date, and reference to the matching `docs/PROGRESS.md` entry. Preserve original specifications in Git history before condensing or archiving them. Record skipped, cancelled or superseded tasks with the reason rather than silently deleting them.
+- **Task 1.1 — Repository and development environment setup.** Accepted 2026-11-28 after repository review: private remote, main branch, initial commits, layout and documentation verified; Windows tests and synchronization reported passed. See [PROGRESS.md](PROGRESS.md) and [original specification](https://github.com/JoyChang10/CrossSpec/blob/0c723ef7912490230b0a5fb3fa9adf8edf4a4aeb/docs/TASKS.md).
+
+Retain completed IDs, dates, outcomes and progress references; preserve detailed specifications in Git history. Record skipped, cancelled or superseded tasks with reasons.
