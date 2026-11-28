@@ -4,7 +4,7 @@ CrossSpec is a Python portfolio prototype for finding commercial recessed 2 × 4
 
 ## Current status
 
-CrossSpec has a private GitHub repository, a reproducible Python environment, and an optional local importer for authorized DLC SSL QPL exports. The importer has passed synthetic tests and a local run on authorized Excel exports. The manufacturer catalog, extraction pipeline, and search are planned. Keep source PDFs and restricted data local under `data/`. Only explicitly cleared files may be included in Git.
+CrossSpec has a Python workspace, a local DLC importer and profiler for private validation, and an independent pilot of six manufacturer specification PDFs from four manufacturers. The normalized catalog, extraction pipeline, and search are planned. Raw PDFs, DLC exports, and private reports stay under ignored `data/` paths.
 
 ## Setup and test
 
@@ -32,7 +32,7 @@ python3 -m venv .venv
 
 ## Optional DLC import
 
-DLC is an optional source for private validation. The owner confirmed authorization for local inspection and consolidation of the five Excel exports in this batch. The scope is recorded in local `data/source_permissions.csv`. API mode is deferred. For future authorized downloads, the owner can sign in to MyDLC, open the SSL QPL, and manually export a search filtered to indoor troffers and 2 × 4 ft where supported. Save original CSV or XLSX files in `data/raw/dlc/` and record the applied filters, export date, and observed limits in the local permissions record. [DLC Terms of Use](https://designlights.org/terms-of-use/) · [DLC manual export guide](https://designlights.org/resources/reports/how-to-save-and-download-searches-from-the-qpl/)
+DLC is optional and stays within the scope managed by the owner. The existing five manual SSL QPL exports are sufficient for the current private review. For future owner-directed batches, put the original files in `data/raw/dlc/` and record available dates, filters, and observed limits with the import documentation. API mode is deferred. [DLC manual export guide](https://designlights.org/resources/reports/how-to-save-and-download-searches-from-the-qpl/)
 
 From the repository root, run the command with the virtual environment's Python. The input directory should contain only the exports. Use a separate input and output directory for synthetic experiments.
 
@@ -47,5 +47,27 @@ python -m pytest tests/test_dlc_acquisition.py
 - The output CSV is accompanied by `.manifest.csv` with input hashes and counts, `.provenance.csv` with source row or sheet references, and `.summary.json` with run status, counts, columns, and missingness. Use the output only when the summary shows `success`. A rejected input fails the batch and the summary identifies the rejected file. Existing output files can remain after a failed rerun.
 
 The manifest and summary include the original label, one-based position, trimmed label, and normalized name for every source column. The local run verified all source rows and values through provenance, checked identifiers and counts, and confirmed the original workbook hashes were unchanged. Detailed header findings and validation totals are in `data/processed/dlc/header_inspection.summary.json` and `data/processed/dlc/validation.summary.json`.
+
+## DLC coverage review
+
+The local `import_acceptance.summary.json` records reconciliation and the evidence for export metadata. Reproduce the private profile using the reviewed column mapping in `data/processed/dlc/profiling_mapping.json`. The mapping's `fields` name identity and classification columns, `attributes` distinguish tested, reported and selectable fields, and `batches` supplies optional filename-linked filter metadata. The profiler reads the consolidated CSV and provenance and writes `data/processed/dlc/profiling_report.json`.
+
+```sh
+python -m src.ingestion.dlc_profiling --mapping data/processed/dlc/profiling_mapping.json
+```
+
+The profile reports missingness and denominators, identifier and manufacturer coverage, overlap and reported CCT by batch, and evidence gaps for the planned catalog. A nominal size designation is a size proxy. Family codes and reported settings cannot establish independent product families or verified configurations. Use the results only for optional private, like-for-like comparisons backed by manufacturer evidence.
+
+## Manufacturer pilot
+
+Review an official product page or library entry for the model and scope, then list the original PDF URL in local `data/manufacturer_sources.csv`. The header is `manufacturer,family,model,url,source_url,revision,product_type`. `source_url` identifies the page that links or supports the document. Leave the revision blank when it is unknown. Use `fixed`, `selectable`, `mixed`, or `unknown` for `product_type`.
+
+```sh
+python -m src.ingestion.manufacturer_acquisition
+```
+
+The downloader verifies the HTTP response, readable PDF structure, and scope and model evidence. It stores originals by checksum in `data/raw/manufacturers/`, records source references and revision history in `data/manufacturer_manifest.csv`, and writes `data/processed/manufacturer_collection.summary.json`. Reruns check local hashes and reuse verified copies. Use `--refresh` to check the explicit URLs for revised bytes. The status is nonzero if any listed source fails. Rejected attempts remain in the manifest, and denied sources can be replaced with independently verified manufacturer documents.
+
+After pilot validation, expand by enumerating distinct 2 × 4 ft families from manufacturer category and specification libraries, then review model and revision evidence before downloading. Use distributor catalogs only to find manufacturer leads. [Cooper MarketPro](https://www.cooperlighting.com/content/dam/cooper-lighting/resources/programs/marketpro/pdfs/marketpro-panels-troffers-catalog.pdf) · [TCP troffer category](https://www.tcpi.com/product-category/led-luminaires/volumetric-troffers/) · [TCP spec sheets](https://www.tcpi.com/tcp-distributor-hub/spec-sheets/) · [MaxLite ArcMax](https://www.maxlite.com/products/arcmax-troffer-selectable-controls-ready-g2/)
 
 The [project plan](docs/PROJECT_PLAN.md) defines the scope. The [progress log](docs/PROGRESS.md) records setup and validation results.
