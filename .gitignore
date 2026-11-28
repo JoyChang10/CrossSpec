@@ -77,3 +77,8 @@ id_ed25519*
 *.safetensors
 *.pkl
 *.joblib
+
+# DLC import reports and temporary files outside data/
+*.summary.json
+*.import.lock
+.dlc-import-*/
