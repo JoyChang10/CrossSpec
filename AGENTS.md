@@ -38,7 +38,7 @@ CrossSpec is a Python portfolio prototype for constraint-aware construction prod
 
 - Run relevant tests and validation checks; report the commands and results. If something cannot be tested, explain why. Mocked tests are not proof of successful live data acquisition.
 - Each progress entry must include: task ID/title, reported implementation status (not the official task-queue status), files changed, implementation decisions, commands and test results, actual data/metric summaries where relevant, blockers, and recommended next steps.
-- Summarize the completed work and any remaining limitations to the user, then stop. Do not commit, push, deploy or publish data unless explicitly authorized.
+- Summarize the completed work and any remaining limitations to the user, then stop. Follow the Version Control and Repository Synchronization rules for routine commits and pushes. Do not deploy the application or publish data without explicit authorization.
 
 ## Version Control and Repository Synchronization
 
