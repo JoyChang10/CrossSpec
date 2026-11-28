@@ -96,7 +96,6 @@ def test_cli_consolidates_csv_and_xlsx_with_provenance(paths):
 @pytest.mark.parametrize(("filename", "content", "message"), [
     ("bad.csv", b"Model,Note\n0007\n", "expected 2"),
     ("bad.csv", b'Model,Note\n0007,"unfinished\n', "invalid CSV syntax"),
-    ("bad.csv", b"Model, Model \n0007,0008\n", "duplicate column names"),
     ("bad.csv", b"Model\n\xff\n", "cannot decode CSV"),
     ("bad.xlsx", b"not a workbook", "invalid or unreadable XLSX"),
     ("bad.xls", b"unsupported type", "unsupported input extension"),
@@ -175,3 +174,44 @@ def test_unsupported_excel_formula_is_reported(paths):
     with pytest.raises(ImportFailure, match=r"unsupported at A2 \(Model\)"):
         consolidate(input_dir, output)
     assert not output.exists()
+
+
+def test_duplicate_headers_keep_values_and_align_across_batches(paths):
+    input_dir, output = paths
+    make_workbook(("Data", [["Model", "Rating", "Rating"], ["0001", "left", "right"]])).save(input_dir / "first.xlsx")
+    make_workbook(("Data", [["Model", " Rating ", "Rating"], ["0001", "left", "other"]])).save(input_dir / "second.xlsx")
+    (input_dir / "third.csv").write_text("Model,Rating,Rating\n0001,left,right\n", encoding="utf-8")
+
+    summary = consolidate(input_dir, output, id_columns=["Model"])
+    maps = [source["header_mapping"] for source in summary["files"]]
+    names = [column["normalized"] for column in maps[0]]
+    assert names[0] == "Model" and len(set(names)) == 3
+    assert all([column["normalized"] for column in mapping] == names for mapping in maps)
+    assert [(item["position"], item["original"], item["trimmed"]) for item in maps[1]] == [
+        (1, "Model", "Model"), (2, " Rating ", "Rating"), (3, "Rating", "Rating"),
+    ]
+    assert [list(row.values()) for row in read_csv(output)] == [["0001", "left", "right"], ["0001", "left", "other"]]
+    assert summary["exact_duplicates"] == 1
+    assert summary["potential_duplicates"]["groups"] == [[1, 2]]
+    assert [row["output_row"] for row in read_csv(output.with_suffix(".provenance.csv"))] == ["1", "2", "1"]
+    assert json.loads(read_csv(output.with_suffix(".manifest.csv"))[1]["header_mapping"]) == maps[1]
+
+
+def test_distinct_layouts_and_literal_generated_names_do_not_alias(paths):
+    input_dir, output = paths
+    (input_dir / "first.csv").write_text("Model,Rating,Rating\n0001,L,R\n", encoding="utf-8")
+    first_run = consolidate(input_dir, output)
+    _, first_left, first_right = first_run["columns"]
+    (input_dir / "second.csv").write_text("Rating,Rating,Model\nL,R,0001\n", encoding="utf-8")
+    (input_dir / "third.csv").write_text(f"Model,{first_left},Rating\n0001,literal,single\n", encoding="utf-8")
+
+    summary = consolidate(input_dir, output)
+    first_mapping, second_mapping, third_mapping = [source["header_mapping"] for source in summary["files"]]
+    second_left, second_right = [item["normalized"] for item in second_mapping[:2]]
+    literal = third_mapping[1]["normalized"]
+    assert len({first_left, first_right, second_left, second_right, literal, "Rating"}) == 6
+    assert first_mapping == first_run["files"][0]["header_mapping"]
+    first, second, third = read_csv(output)
+    assert (first[first_left], first[first_right], second[second_left], second[second_right]) == ("L", "R", "L", "R")
+    assert (third[literal], third["Rating"]) == ("literal", "single")
+    assert summary["exact_duplicates"] == 0

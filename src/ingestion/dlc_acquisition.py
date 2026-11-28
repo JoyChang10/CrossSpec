@@ -2,6 +2,7 @@
 
 import argparse
 import codecs
+from collections import Counter
 import csv
 from dataclasses import asdict, dataclass, field
 from datetime import date, datetime, time, timedelta
@@ -21,6 +22,7 @@ import pandas as pd
 
 DEFAULT_INPUT = Path("data/raw/dlc")
 DEFAULT_OUTPUT = Path("data/processed/dlc/dlc_products.csv")
+HEADER_NAMESPACE = "__dlc_column__:"
 
 
 class ImportFailure(ValueError):
@@ -34,19 +36,29 @@ class Source:
     status: str = "rejected"
     records: int = 0
     columns: list[str] = field(default_factory=list)
+    header_mapping: list[dict] = field(default_factory=list)
     encoding: str = ""
     sheet: str = ""
     error: str = ""
 
 
-def normalize_headers(values):
+def set_headers(source, values):
     # Surrounding whitespace is the only equivalence rule. Keep case and punctuation.
     if not values or any(not isinstance(value, str) or not value.strip() for value in values):
         raise ImportFailure("header requires nonempty text in every column")
     headers = [value.strip() for value in values]
-    if len(headers) != len(set(headers)):
-        raise ImportFailure("duplicate column names after trimming header whitespace")
-    return headers
+    counts = Counter(headers)
+    layout = sha256(json.dumps(headers, ensure_ascii=False, separators=(",", ":")).encode("utf-8")).hexdigest()
+    for position, (original, trimmed) in enumerate(zip(values, headers, strict=True), start=1):
+        if counts[trimmed] > 1:
+            # A matching layout and position are needed to align indistinguishable labels.
+            name = f"{HEADER_NAMESPACE}repeat:{layout}:{position}:{trimmed}"
+        elif trimmed.startswith(HEADER_NAMESPACE):
+            name = f"{HEADER_NAMESPACE}literal:{trimmed}"
+        else:
+            name = trimmed
+        source.columns.append(name)
+        source.header_mapping.append({"position": position, "original": original, "trimmed": trimmed, "normalized": name})
 
 
 def read_csv(data, source, fallback_encoding):
@@ -67,7 +79,7 @@ def read_csv(data, source, fallback_encoding):
 
     reader = csv.reader(StringIO(content, newline=""), strict=True)
     try:
-        source.columns = normalize_headers(next(reader, []))
+        set_headers(source, next(reader, []))
         while True:
             line = reader.line_num + 1
             values = next(reader, None)
@@ -123,7 +135,7 @@ def read_xlsx(data, source, sheet_name):
                 header.pop()
             if any(cell.data_type in {"e", "f"} for cell in header):
                 raise ImportFailure("Excel header contains a formula or error cell")
-            source.columns = normalize_headers([cell.value for cell in header])
+            set_headers(source, [cell.value for cell in header])
             width = len(source.columns)
             for row_number, row in enumerate(rows, start=2):
                 if any(cell.value is not None for cell in row[width:]):
@@ -230,7 +242,8 @@ def publish_import(input_dir, output, temporary, *, sheet, encoding, id_columns)
             exact_duplicates=len(provenance) - len(catalog),
             filtered_records=0,
             assumptions=[
-                "Headers align by case-sensitive name after trimming surrounding whitespace only.",
+                "Unique headers align by case-sensitive name after trimming surrounding whitespace.",
+                "Repeated headers align only by position in the same ordered, trimmed header layout.",
                 "Empty cells and absent columns compare as missing; whitespace and literal NA are retained.",
                 "Output row indexes are one-based data records; CSV source rows are physical starting lines.",
             ],
@@ -238,7 +251,8 @@ def publish_import(input_dir, output, temporary, *, sheet, encoding, id_columns)
         frames = {
             output: catalog,
             manifest_path: pd.DataFrame(summary["files"]).assign(
-                columns=lambda frame: frame["columns"].map(lambda names: json.dumps(names, ensure_ascii=False))
+                columns=lambda frame: frame["columns"].map(lambda names: json.dumps(names, ensure_ascii=False)),
+                header_mapping=lambda frame: frame["header_mapping"].map(lambda mapping: json.dumps(mapping, ensure_ascii=False)),
             ),
             provenance_path: pd.DataFrame(provenance, columns=["output_row", "source_file", "source_sheet", "source_row"]),
         }
