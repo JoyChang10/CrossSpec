@@ -45,4 +45,6 @@ python -m pytest tests/test_dlc_acquisition.py
 - Headers align by case-sensitive name after trimming surrounding whitespace. Empty and absent cells both count as missing. The importer preserves literal `NA`, value whitespace, and differently named columns. It removes exact duplicates only and keeps every source row in the provenance file. Repeat `--id-column` with confirmed source headers to report possible duplicate IDs without merging their rows. The importer applies no category filter.
 - The output CSV is accompanied by `.manifest.csv` with input hashes and counts, `.provenance.csv` with source row or sheet references, and `.summary.json` with run status, counts, columns, and missingness. Use the output only when the summary shows `success`. A rejected input fails the batch and the summary identifies the rejected file. Existing output files can remain after a failed rerun.
 
+The importer currently rejects duplicate column names after trimming header whitespace. This protects both columns from being overwritten when a row is keyed by header name. Keep the original exports intact. The reported Excel batch still needs authorized local inspection to establish how repeated labels map to distinct columns across files.
+
 The [project plan](docs/PROJECT_PLAN.md) defines the scope. The [progress log](docs/PROGRESS.md) records setup and validation results.
