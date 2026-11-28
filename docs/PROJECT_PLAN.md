@@ -1,6 +1,6 @@
 # CrossSpec — Constraint-aware AI product crossing engine
 
-Implementation plan | v0.2 | 28 November 2026
+Implementation plan | v0.3 | 28 November 2026
 
 ## 1. Scope and final deliverable
 
@@ -30,7 +30,7 @@ The repository must include installation and run instructions, source manifest, 
 
 ## 2. Phase 1 — Data collection and exploration
 
-Goal: build a traceable catalog in two passes: a 6–10 datasheet exploration pilot (at least 3 manufacturers; 10–20 verified configurations), then a larger search corpus. Proposed expansion target: 100–200 distinct product families, subject to access, rights and actual category coverage. Count families, models and configurations separately; do not inflate diversity with selectable settings.
+Goal: build a traceable catalog in two passes: a 6–10 datasheet exploration pilot (at least 3 manufacturers; 10–20 verified configurations), then a larger search corpus. Proposed expansion target: 100–200 distinct product families, subject to access and actual category coverage. Count families, models and configurations separately; do not inflate diversity with selectable settings.
 
 ### 1.1 Set up the workspace
 
@@ -40,7 +40,9 @@ Initial paths: data/raw/ (PDFs), data/source_manifest.csv, data/processed/ (cata
 
 ### 1.2 Acquire data: access, coverage and provenance
 
-A. Manufacturer pilot. The six links below are individual product/family examples for schema design, not the final dataset. Confirm availability, exact model, revision, scope and permitted use before collection.
+The owner confirms manufacturer permissions have been obtained and manages data-use authorization. Do not repeat permission or terms-of-use research, request routine reconfirmation, or create/update a separate permissions registry. Use DLC only within the owner-approved local scope; keep DLC data and derivatives separate from the demo and out of Git and external services. The owner handles any new or expanded data-use authorization. Retain technical source provenance and respect access controls and rate limits.
+
+A. Manufacturer pilot. The six links below are individual product/family examples for schema design, not the final dataset. Confirm availability, exact model, revision and product scope before collection.
 
 [Cooper Lighting — Metalux Achieva](https://www.cooperlighting.com/global/brands/metalux/10430342/achieva_-recessed-selectable/24ars-l3c3-unv)
 
@@ -56,17 +58,17 @@ A. Manufacturer pilot. The six links below are individual product/family example
 
 B. DLC feasibility check (optional; not a dependency).
 
-1\. Review DLC terms and permitted uses for private analysis, derived data, model training and public demos. Record the decision in data/source_permissions.csv. Public access does not establish redistribution rights.
+1\. Reuse the existing five manually exported SSL QPL batches and the local consolidated dataset. No additional permission review or API work is required.
 
 [DLC Qualified Products List (QPL)](https://designlights.org/qpl/)
 
 [DLC API and Data Access User Guide](https://designlights.org/wp-content/uploads/2024/02/DLC_API-and-Data-Access-User-Guide_FINAL_Jan2024.pdf)
 
-2\. If permitted, create a free MyDLC account, open the SSL QPL, filter for indoor troffers and 2 × 4 fixtures where available, and try a manual filtered export. Record filters, export date, fields, row count, distinct manufacturers/models/families and missingness. Actual export limits and coverage are not yet verified.
+2\. Profile the local dataset within its owner-approved use. Record export filters/date, observed 2,500-record export limit, fields, row counts, distinct manufacturers/models/families and missingness.
 
-3\. Do not scrape DLC or automate browser downloads. Use the official API only with authorized access and permitted purpose; no paid subscription is required for this project. Keep any permitted export private and separate from the demo corpus; use it for validation only if authorized. If access or intended use is unclear, skip DLC.
+3\. Do not scrape DLC or automate browser downloads. API mode is deferred; no paid subscription is required. DLC is optional and remains local; continue manufacturer collection independently.
 
-C. Scale the independent manufacturer corpus. Discover product families from category catalogs and specification libraries; use model identifiers to locate original PDFs. Initial discovery sources (availability and terms to verify):
+C. Scale the independent manufacturer corpus. Discover product families from category catalogs and specification libraries; use model identifiers to locate original PDFs. Initial discovery sources (availability to verify):
 
 [Cooper Metalux panels and troffers catalog](https://www.cooperlighting.com/content/dam/cooper-lighting/resources/programs/marketpro/pdfs/marketpro-panels-troffers-catalog.pdf)
 
@@ -76,9 +78,9 @@ C. Scale the independent manufacturer corpus. Discover product families from cat
 
 [Border States troffer category (discovery only)](https://www.borderstates.com/All-Products/Lighting/Lighting-Fixtures-Components/Indoor-Lighting/Troffers/c/ECom_Cat_108011)
 
-Build a URL manifest, deduplicate by manufacturer + model and document checksum, and download PDFs using Python requests only where terms and access rules permit. Respect rate limits, log errors and use manual downloads when automation is not allowed. Do not bypass access controls. Local downloading, parsing, BM25 and embedding inference do not require paid LLM API calls.
+Build a URL manifest, deduplicate by manufacturer + model and document checksum, and download PDFs from manufacturer sources using Python requests. Respect rate limits, log errors and use manual downloads when automated access is unavailable. Do not bypass access controls. Local downloading, parsing, BM25 and embedding inference do not require paid LLM API calls.
 
-For every accepted PDF, record document ID, manufacturer, family, exact URL, retrieval date, revision, local filename, checksum, inclusion status and permission decision. Keep superseded revisions separate. Record inaccessible or ambiguous sources. Keep restricted datasets, derived records, embeddings and model weights out of public releases unless explicitly permitted.
+For every accepted PDF, record document ID, manufacturer, family, exact URL, retrieval date, revision, local filename, checksum and inclusion status. Keep superseded revisions separate. Record inaccessible or ambiguous sources. Keep restricted datasets, derived records, embeddings and model weights out of public releases unless explicitly permitted.
 
 ### 1.3 Inspect documents before automating
 
@@ -90,7 +92,7 @@ Read at least one PDF from each manufacturer. Identify ordering codes, fixed ver
 
 | **Table / unit** | **Required fields and purpose** |
 | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| documents / source PDF | document_id, manufacturer, URL, retrieved_at, revision, filename, checksum, permission status. Source provenance. |
+| documents / source PDF | document_id, manufacturer, URL, retrieved_at, revision, filename, checksum. Source provenance. |
 | products / identifiable model | product_id, manufacturer, model_number, family, category, description. Do not treat a family as an orderable model. |
 | configurations / valid setting or orderable option | configuration_id, product_id, nominal dimensions, mounting type, wattage_w, lumens, cct_k, cri, supported voltage(s), dimming protocol, option/ordering code if known. |
 | evidence / attribute observation | evidence_id, configuration_id (or product_id), attribute, raw value/text, document_id, page (1-based), table/row or locator, normalized value, validation status. |
@@ -105,7 +107,7 @@ Represent unavailable or conflicting values as unknown, not zero or guessed valu
 
 **C. Validate.** Check unique IDs, foreign keys, units, positive numeric values, required metadata and supported configurations. Compare extracted fields against gold records; report correct/compared and missing counts by attribute. Review every mismatch before using pilot data.
 
-D. Persist. Export products, configurations and evidence to DuckDB and CSV/JSONL. Keep a reproducible script and manual correction log. If DLC use is permitted, match private validation records by normalized manufacturer + exact model identifier; compare only like-for-like configurations and log conflicts rather than merging blindly.
+D. Persist. Export products, configurations and evidence to DuckDB and CSV/JSONL. Keep a reproducible script and manual correction log. For owner-directed DLC validation within its approved local scope, match private validation records by normalized manufacturer + exact model identifier; compare only like-for-like configurations and log conflicts rather than merging blindly.
 
 ### Phase 1 exit criteria
 
@@ -117,7 +119,7 @@ D. Persist. Export products, configurations and evidence to DuckDB and CSV/JSONL
 
 - Expansion: record the actual count of distinct families, models and configurations and the coverage by manufacturer. Aim for 100–200 families; if unavailable, document the shortfall and limit evaluation claims. Expand only after pilot checks pass.
 
-- Data rights: source permissions and collection methods documented; no restricted DLC data or derivatives in the public corpus. DLC export/validation is optional, with a manufacturer-only fallback.
+- Data separation: collection methods and technical provenance documented; no DLC data or derivatives in the public corpus. DLC validation is optional, with a manufacturer-only fallback.
 
 If insufficient documents are accessible, substitute a manufacturer or report reduced coverage. If necessary, use a local demo with permitted data or a clearly labeled synthetic public demo. Never fabricate real product records.
 
