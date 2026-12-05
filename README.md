@@ -4,7 +4,7 @@ CrossSpec is a Python portfolio prototype for finding commercial recessed 2 × 4
 
 ## Current status
 
-CrossSpec has a Python workspace, a local DLC importer and profiler for private validation, and an independent six-document manufacturer pilot with a first extraction benchmark. The normalized catalog and search are planned. Raw PDFs, DLC exports, and private reports stay under ignored `data/` paths.
+CrossSpec now uses a DLC-first catalog with manufacturer evidence. The owner approved public prototype use of DLC and H.E. Williams data. The local DuckDB catalog links source records to evidence and includes the provisional six-document extraction pilot. The collection archive also contains newly acquired Williams sheets. Matching, search and extraction of the new sheets are later tasks. Raw inputs and generated artifacts stay under ignored `data/` paths.
 
 ## Setup and test
 
@@ -30,9 +30,9 @@ python3 -m venv .venv
 ./.venv/bin/python -m pytest
 ```
 
-## Optional DLC import
+## DLC import
 
-DLC is optional and stays within the scope managed by the owner. The existing five manual SSL QPL exports are sufficient for the current private review. For future owner-directed batches, put the original files in `data/raw/dlc/` and record available dates, filters, and observed limits with the import documentation. API mode is deferred. [DLC manual export guide](https://designlights.org/resources/reports/how-to-save-and-download-searches-from-the-qpl/)
+DLC is the primary structured input. The current build reuses the existing five manual SSL QPL exports and their consolidated outputs. For future owner-directed batches, put the original files in `data/raw/dlc/` and record available dates, filters, and observed limits. API mode is deferred. [DLC manual export guide](https://designlights.org/resources/reports/how-to-save-and-download-searches-from-the-qpl/)
 
 From the repository root, run the command with the virtual environment's Python. The input directory should contain only the exports. Use a separate input and output directory for synthetic experiments.
 
@@ -56,31 +56,62 @@ The local `import_acceptance.summary.json` records reconciliation and the eviden
 python -m src.ingestion.dlc_profiling --mapping data/processed/dlc/profiling_mapping.json
 ```
 
-The profile reports missingness and denominators, identifier and manufacturer coverage, overlap and reported CCT by batch, and evidence gaps for the planned catalog. A nominal size designation is a size proxy. Family codes and reported settings cannot establish independent product families or verified configurations. Use the results only for optional private, like-for-like comparisons backed by manufacturer evidence.
+The profile reports missingness, identifier and manufacturer coverage, overlap and reported CCT by batch. The nominal size designation is a size proxy. Family codes and reported settings cannot establish independent product families or verified configurations.
 
-## Manufacturer pilot
+## Manufacturer discovery and collection
 
-Review an official product page or library entry for the model and scope, then list the original PDF URL in local `data/manufacturer_sources.csv`. The header is `manufacturer,family,model,url,source_url,revision,product_type`. `source_url` identifies the page that links or supports the document. Leave the revision blank when it is unknown. Use `fixed`, `selectable`, `mixed`, or `unknown` for `product_type`.
+Review an official product page or library entry for the model and scope, then list the original PDF URL in local `data/manufacturer_sources.csv`. The header is `manufacturer,family,model,url,source_url,revision,product_type`. The `model` value can be a clearly documented family anchor for a family ordering sheet. Only explicit SKU anchors count as model coverage in the discovery report. Use `fixed`, `selectable`, `mixed`, or `unknown` for `product_type`.
 
 ```sh
 python -m src.ingestion.manufacturer_acquisition
+python -m src.ingestion.manufacturer_discovery --rules data/manufacturer_discovery_rules.json
 ```
 
 The downloader verifies the HTTP response, readable PDF structure, and scope and model evidence. It stores originals by checksum in `data/raw/manufacturers/`, records source references and revision history in `data/manufacturer_manifest.csv`, and writes `data/processed/manufacturer_collection.summary.json`. Reruns check local hashes and reuse verified copies. Use `--refresh` to check the explicit URLs for revised bytes. The status is nonzero if any listed source fails. Rejected attempts remain in the manifest, and denied sources can be replaced with independently verified manufacturer documents.
 
-After pilot validation, expand by enumerating distinct 2 × 4 ft families from manufacturer category and specification libraries, then review model and revision evidence before downloading. Use distributor catalogs only to find manufacturer leads. [Cooper MarketPro](https://www.cooperlighting.com/content/dam/cooper-lighting/resources/programs/marketpro/pdfs/marketpro-panels-troffers-catalog.pdf) · [TCP troffer category](https://www.tcpi.com/product-category/led-luminaires/volumetric-troffers/) · [TCP spec sheets](https://www.tcpi.com/tcp-distributor-hub/spec-sheets/) · [MaxLite ArcMax](https://www.maxlite.com/products/arcmax-troffer-selectable-controls-ready-g2/)
+Task 1.7 prioritized Williams 2 × 4 ft LED grid and flange troffers, including the January 19, 2026 revision of 50 LED Static Troffer. The discovery report uses explicit manufacturer aliases, known full model anchors and optional family prefixes. Exact model hits and possible family leads remain separate from confirmed configuration identity. Pending sources are listed separately from collected PDFs. [Williams troffer directory](https://hew.com/products/indoor/troffers) · [50 LED Static Troffer](https://hew.com/products/50)
 
 ## Specification extraction pilot
 
 With the local manufacturer manifest, original PDFs, and manually transcribed `data/validation/gold_configurations.csv` in place, run:
 
 ```sh
-python -m src.extraction.specification_extractor
+python -m src.extraction.specification_extractor --manifest data/manufacturer_pilot_manifest.csv
 python -m pytest tests/test_extraction_pilot.py
 ```
 
 PyMuPDF captures page text and pdfplumber captures tables with one-based page, table and row locators. The pilot maps four reviewed layouts to configuration candidates, retaining raw text, normalized values and qualifiers for populated observations. PDF pages without a reviewed template still appear in the raw evidence. The extractor leaves unmapped attributes null and withholds contradictory settings. Independent CCT options are kept separate from documented watt–lumen pairs.
 
 The local `data/validation/extraction_pilot/` folder contains page evidence, candidates, extraction issues, the comparison report, visual inspection notes, and the separate manual correction log. The comparison distinguishes missing predictions from incorrect values and unknown reference fields. The reference set is pending independent owner review. The benchmark measures these pilot layouts and will need new documents to establish performance on unseen layouts.
+
+## Build and query the catalog
+
+```sh
+python -m src.catalog.build
+python -m pytest tests/test_catalog.py
+```
+
+The build checks all 8,519 DLC IDs and uses the existing consolidated CSV, import manifest, provenance and confirmed profiling mapping. It also imports the manufacturer manifest and the original extraction pilot. It writes `data/processed/crossspec.duckdb` and `data/processed/catalog_coverage.summary.json`. Configurations are provisional. DLC fields are source-specific listing observations and selectable options, with no combined tuple assumed. A 2 × 4 ft use designation leaves mounting scope uncertain. Products known to fall outside scope are filtered from the candidate views.
+
+Open the database read-only. Example queries for downstream work:
+
+```sql
+SELECT source_type, scope, count(*) AS products
+FROM candidate_products GROUP BY source_type, scope;
+
+SELECT c.kind, c.validation_status, e.attribute, e.raw, e.normalized,
+       e.unit, e.qualifier, e.locator, s.url
+FROM candidate_configurations c
+JOIN evidence e USING (configuration_id)
+JOIN sources s USING (source_id)
+WHERE e.attribute IN ('watts', 'lumens');
+
+SELECT l.dlc_id, o.sheet, o.source_row, s.filename
+FROM dlc_listings l JOIN listing_origins o USING (dlc_id)
+JOIN sources s USING (source_id)
+ORDER BY l.dlc_id LIMIT 5;
+```
+
+Model comparisons preserve both sources. An exact model plus a reviewed configuration-level reference is required for a confirmed link. Bracketed model options and unresolved settings remain uncertain. Neither kind of link copies fields between products.
 
 The [project plan](docs/PROJECT_PLAN.md) defines the scope. The [progress log](docs/PROGRESS.md) records setup and validation results.
