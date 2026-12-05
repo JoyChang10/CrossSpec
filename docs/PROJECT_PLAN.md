@@ -1,6 +1,6 @@
 # CrossSpec — Constraint-aware AI product crossing engine
 
-Implementation plan | v0.3 | 28 November 2026
+Implementation plan | v0.4 | 5 December 2026
 
 ## 1. Scope and final deliverable
 
@@ -8,11 +8,11 @@ Business problem. Construction material distributors and lighting sales represen
 
 ### Initial scope
 
-- One category: commercial recessed 2 × 4 ft LED troffers. Build the public-demo catalog independently from permitted manufacturer sources; distinguish product models from valid operating configurations.
+- One category: commercial recessed 2 × 4 ft LED troffers. Build a DLC-first, manufacturer-enriched public-demo catalog. Use DLC for broad structured coverage and original manufacturer documents for configuration evidence; distinguish listings, families, orderable models and valid operating configurations.
 
 - Workflow A: enter technical requirements in natural language and receive ranked candidate configurations. Workflow B (primary business use case): select a reference product or configuration and find alternatives from other manufacturers; confirm which requirements are mandatory before searching.
 
-- Return verified matches, explicitly marked unknowns and optionally near misses, with differences and links to original datasheets. No automatic assertion of full engineering equivalence.
+- Return verified matches, explicitly marked unknowns and optionally near misses, with differences and links to the available DLC or manufacturer source evidence. No automatic assertion of full engineering equivalence.
 
 ### Final deliverable
 
@@ -28,109 +28,71 @@ The repository must include installation and run instructions, source manifest, 
 
 - No performance improvement is assumed. Any resume or demo claims must reflect completed work and measured results.
 
-## 2. Phase 1 — Data collection and exploration
+## 2. Phase 1 — Data foundation and enrichment
 
-Goal: build a traceable catalog in two passes: a 6–10 datasheet exploration pilot (at least 3 manufacturers; 10–20 verified configurations), then a larger search corpus. Proposed expansion target: 100–200 distinct product families, subject to access and actual category coverage. Count families, models and configurations separately; do not inflate diversity with selectable settings.
+Goal: ship a small end-to-end prototype quickly. Reuse the consolidated 8,519 distinct DLC product IDs as the primary catalog input, plus the existing six manufacturer PDFs from four manufacturers. These are source counts, not verified configuration counts. Build the unified pilot first; manufacturer enrichment can continue alongside matching and retrieval. Target 30–50 total distinct specification PDFs, 25–40 distinct families and 8–12 manufacturers as feasible; these are planning targets, not MVP gates. Report actual coverage and do not inflate counts with options or revisions.
 
-### 1.1 Set up the workspace
+### 1.1 Workspace
 
-Create a Git repository, a Python virtual environment and a requirements file. Start with PyMuPDF, pdfplumber, pandas, Pydantic and DuckDB. Add a README recording scope, assumptions and decisions. Use local storage for original PDFs; publish files only if redistribution is permitted.
+Reuse the existing Python environment, Git repository, acquisition scripts, PyMuPDF, pdfplumber, pandas, Pydantic and DuckDB. Keep source and generated files under data/; keep code, tests and reproducible build instructions in Git.
 
-Initial paths: data/raw/ (PDFs), data/source_manifest.csv, data/processed/ (catalog tables), data/validation/ (gold records and issue log), notebooks/01_explore.ipynb, src/ingestion/, src/extraction/, tests/. Keep API keys outside version control.
+### 1.2 Data sources and acquisition
 
-### 1.2 Acquire data: access, coverage and provenance
+The owner confirms public use of DLC data and H.E. Williams manufacturer data, and has handled manufacturer permissions. Use these sources in the public prototype. No repeat permission research, routine reconfirmation or permission registry maintenance. Keep credentials, raw bulk exports, PDFs and generated artifacts out of Git by default; release only owner-cleared artifacts. Respect rate limits and access controls. Do not initiate paid/external API processing without owner approval.
 
-The owner confirms manufacturer permissions have been obtained and manages data-use authorization. Do not repeat permission or terms-of-use research, request routine reconfirmation, or create/update a separate permissions registry. Use DLC only within the owner-approved local scope; keep DLC data and derivatives separate from the demo and out of Git and external services. The owner handles any new or expanded data-use authorization. Retain technical source provenance and respect access controls and rate limits.
+**A. DLC (primary structured corpus).** Reuse `data/processed/dlc/dlc_products.csv`, import manifest, provenance, profiling mapping and report from Tasks 1.2–1.3. Preserve IDs and raw values; map only confirmed fields. Distinguish reported/tested measurements, nominal size proxies and selectable options. Do not infer recessed mounting from the 2×4 category alone or expand independent option lists into configurations. No new DLC downloads or API work.
 
-A. Manufacturer pilot. The six links below are individual product/family examples for schema design, not the final dataset. Confirm availability, exact model, revision and product scope before collection.
+[DLC Qualified Products List](https://designlights.org/qpl/)
 
-[Cooper Lighting — Metalux Achieva](https://www.cooperlighting.com/global/brands/metalux/10430342/achieva_-recessed-selectable/24ars-l3c3-unv)
+**B. Manufacturer evidence (secondary corpus).** Reuse the existing six PDFs and pilot extraction. Prioritize H.E. Williams as the first expansion source and use the DLC manufacturer/model distribution to select additional families with likely enrichment overlap. Manufacturer-only products remain eligible for retrieval.
 
-[Lithonia Lighting — ESL Series](https://lithonia.acuitybrands.com/products/detail/655326/lithonia-lighting/2esl4-troffer/esl-series-led-2x4-louvered-luminaires)
+- [H.E. Williams troffer directory](https://hew.com/products/indoor/troffers): select LED and nominal 2×4; include recessed grid and flange; leave performance filters unrestricted. Discover original specification links from product pages, not brochures alone. Start with the uploaded 50 LED Static Troffer (revision 2026-01-19) and test comparable layouts. The owner may supply the PDF locally if not retrievable from the official site.
+- [Cooper Metalux catalog](https://www.cooperlighting.com/content/dam/cooper-lighting/resources/programs/marketpro/pdfs/marketpro-panels-troffers-catalog.pdf), [TCP troffer directory](https://www.tcpi.com/product-category/led-luminaires/volumetric-troffers/), [TCP spec library](https://www.tcpi.com/tcp-distributor-hub/spec-sheets/).
+- Additional leads: [LSI troffers](https://lsicorp.com/lighting/products/indoor/commercial-lighting/troffers/), [Day-Brite performance troffers](https://www.genlyte.com/en-us/products/product-highlights/day-brite-cfi/performance-troffers), [MaxLite](https://www.maxlite.com/industrial-and-commercial-lighting). Verify current availability and scope; skip inaccessible sources rather than bypassing restrictions.
 
-[Lithonia Lighting — GTL Series](https://lithonia.acuitybrands.com/products/detail/207809/lithonia-lighting/gtl-series/gt-series-general-purpose-recessed-led-troffer)
+Combine directory enumeration with exact model searches from DLC. Exclude panels, retrofit kits and non-recessed fixtures; retain multi-size sheets but extract only relevant 2×4 rows. Reuse `data/manufacturer_sources.csv` and the existing downloader. Preserve source/product URLs, manufacturer, family/model anchor, revision, retrieval date, filename, SHA-256 and inclusion/failure status in the manifest. Deduplicate identical bytes and count distinct families separately. No universal crawler.
 
-[RAB Lighting — T34](https://www.rablighting.com/feature/led-troffer-t34?product=T34-2X4-30N%2FD10)
+### 1.3 Extraction and enrichment
 
-[MaxLite — ArcMax G2](https://www.maxlite.com/products/arcmax-troffer-selectable-controls-ready-g2/)
+Keep the existing four model-specific parsers as pilot baselines, not a scalable solution. Extract text/tables with page locators. For new layouts use reusable rules or schema-constrained LLM extraction where useful; use a local/manual review fallback if an LLM is unavailable. Require raw supporting evidence, units, qualifiers and validation of linked settings. No per-model parser requirement. Validate a small unseen-document sample before processing larger batches; report extraction coverage and errors separately. Never present the in-sample pilot score as generalization accuracy.
 
-[EarthTronics — example datasheet (PDF)](https://www.earthtronics.com/wp-content/uploads/11605-LTF2X4WSCCTD1-Spec-Sheet-10.17.pdf)
+**Williams reference case:** 50 LED Static Troffer, pages 1–4. Page 1 gives ordering options and restrictions; page 2 lists base 2×4 lumen packages L33/L59/L90/L130 with (24.9 W, 3469 lm), (48 W, 6231 lm), (67.1 W, 9106 lm), (101.2 W, 13116 lm), at 80 CRI/3500 K/AF12125 shielding, average 120–277 V wattage, ±5% performance variation. CCT/CRI and lens multipliers adjust lumen output, not independently establish adjusted wattage. Store the base observations and formula evidence; calculated lumen estimates are derived, not directly tested. Page 4 driver restrictions and page 1 footnotes constrain ordering compatibility. Do not generate every combination or assert all driver/voltage choices are compatible. Full multiplier evaluation is optional for MVP.
 
-B. DLC feasibility check (optional; not a dependency).
+## 3. Phase 1 — Unified catalog and validation
 
-1\. Reuse the existing five manually exported SSL QPL batches and the local consolidated dataset. No additional permission review or API work is required.
+### 1.4 Schema and identity
 
-[DLC Qualified Products List (QPL)](https://designlights.org/qpl/)
+| Entity | Required content |
+| --- | --- |
+| sources/documents | Source type (DLC or manufacturer), stable source ID, URL if available, retrieval/export date, revision, filename, checksum and row/page locators. |
+| products | Stable product ID, manufacturer, brand, model, family, category, description, DLC source IDs and confirmed identity links. |
+| configurations | Stable configuration ID, product ID, nominal size, mounting, watts, delivered lumens, CCT, CRI, voltage, dimming, order code where known, scope/status (documented setting, reported observation or partial pair). |
+| evidence | Product/configuration ID, attribute, raw and normalized value, unit, qualifier, source ID, row or page/table locator, directly reported/tested/derived/option evidence type, validation status. |
+| options and constraints | Product-level documented options, dependencies, formulas and applicability conditions. May be simple structured fields initially; not independent configuration rows. |
 
-[DLC API and Data Access User Guide](https://designlights.org/wp-content/uploads/2024/02/DLC_API-and-Data-Access-User-Guide_FINAL_Jan2024.pdf)
+Essential search fields: manufacturer, model/ordering identity, family, fixture category, nominal size, mounting, delivered lumens, input watts, CCT, CRI, voltage and dimming. Useful secondary fields: efficacy, actual dimensions, dimming range, certifications, warranty and lifetime; extract only where documented. Housing, lens, emergency accessories and photometry are optional unless needed for a query.
 
-2\. Profile the local dataset within its owner-approved use. Record export filters/date, observed 2,500-record export limit, fields, row counts, distinct manufacturers/models/families and missingness.
+Normalize units without losing original values, ranges, bounds, nominal versus actual values or uncertainty. Unknown remains unknown. Match across sources only with confirmed manufacturer/brand alias and exact model/configuration evidence; preserve unmatched records and conflicting observations. Never use fuzzy name similarity as proof of equivalence, merge different configurations or fill a DLC row from an unrelated family-level option.
 
-3\. Do not scrape DLC or automate browser downloads. API mode is deferred; no paid subscription is required. DLC is optional and remains local; continue manufacturer collection independently.
+### 1.5 Build and validate
 
-C. Scale the independent manufacturer corpus. Discover product families from category catalogs and specification libraries; use model identifiers to locate original PDFs. Initial discovery sources (availability to verify):
+Use Pydantic models and DuckDB. Import all DLC listings into a source layer; publish in-scope or uncertain-scope candidates with explicit scope flags. Exclude known out-of-scope items from search. Preserve manufacturer-only products. Store reported performance tuples only when their common configuration basis is supported. Keep pilot manufacturer evidence pending owner review provisional rather than verified; review the 14 reference rows and correct mismatches before promoting them. Record input and output counts, unlinked and conflicting records, missingness and evidence levels; validate primary/foreign keys, units, bounds and non-invented combinations. Store source-specific observations instead of overwriting conflicts.
 
-[Cooper Metalux panels and troffers catalog](https://www.cooperlighting.com/content/dam/cooper-lighting/resources/programs/marketpro/pdfs/marketpro-panels-troffers-catalog.pdf)
+### Prototype-first exit criteria
 
-[TCP volumetric troffers category](https://www.tcpi.com/product-category/led-luminaires/volumetric-troffers/)
-
-[TCP specification sheet library](https://www.tcpi.com/tcp-distributor-hub/spec-sheets/)
-
-[Border States troffer category (discovery only)](https://www.borderstates.com/All-Products/Lighting/Lighting-Fixtures-Components/Indoor-Lighting/Troffers/c/ECom_Cat_108011)
-
-Build a URL manifest, deduplicate by manufacturer + model and document checksum, and download PDFs from manufacturer sources using Python requests. Respect rate limits, log errors and use manual downloads when automated access is unavailable. Do not bypass access controls. Local downloading, parsing, BM25 and embedding inference do not require paid LLM API calls.
-
-For every accepted PDF, record document ID, manufacturer, family, exact URL, retrieval date, revision, local filename, checksum and inclusion status. Keep superseded revisions separate. Record inaccessible or ambiguous sources. Keep restricted datasets, derived records, embeddings and model weights out of public releases unless explicitly permitted.
-
-### 1.3 Inspect documents before automating
-
-Read at least one PDF from each manufacturer. Identify ordering codes, fixed versus selectable attributes, performance tables, footnotes, units, nominal versus actual values, and conditional options. Use PyMuPDF for page-level text and pdfplumber for tables; compare extracted output with the actual page layout. Record parsing failures and ambiguous cells in an issue log. Use manual extraction for complex tables in the pilot; add OCR or LLM extraction only where needed.
-
-## 3. Phase 1 — Catalog construction and validation
-
-### 1.4 Define the catalog schema
-
-| **Table / unit** | **Required fields and purpose** |
-| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| documents / source PDF | document_id, manufacturer, URL, retrieved_at, revision, filename, checksum. Source provenance. |
-| products / identifiable model | product_id, manufacturer, model_number, family, category, description. Do not treat a family as an orderable model. |
-| configurations / valid setting or orderable option | configuration_id, product_id, nominal dimensions, mounting type, wattage_w, lumens, cct_k, cri, supported voltage(s), dimming protocol, option/ordering code if known. |
-| evidence / attribute observation | evidence_id, configuration_id (or product_id), attribute, raw value/text, document_id, page (1-based), table/row or locator, normalized value, validation status. |
-
-Represent unavailable or conflicting values as unknown, not zero or guessed values. Use ranges or explicit sets for supported values where documented. Preserve original units and qualifiers; normalize W, lm, K, V and dimensions. Store nominal and actual dimensions separately where relevant. Do not form Cartesian products of selectable settings unless the document supports those combinations.
-
-### 1.5 Build and validate the first extraction pipeline
-
-**A. Create gold records.** Manually transcribe 10–20 valid configurations with page-level evidence. Include at least one selectable family and one fixed configuration, if available.
-
-**B. Implement parsing.** Extract page text and tables; map manufacturer-specific terminology to the schema. If using an LLM, require schema-valid JSON with evidence; reject unsupported values and log failures.
-
-**C. Validate.** Check unique IDs, foreign keys, units, positive numeric values, required metadata and supported configurations. Compare extracted fields against gold records; report correct/compared and missing counts by attribute. Review every mismatch before using pilot data.
-
-D. Persist. Export products, configurations and evidence to DuckDB and CSV/JSONL. Keep a reproducible script and manual correction log. For owner-directed DLC validation within its approved local scope, match private validation records by normalized manufacturer + exact model identifier; compare only like-for-like configurations and log conflicts rather than merging blindly.
-
-### Phase 1 exit criteria
-
-- Pilot: at least 3 manufacturers, 6–10 datasheets and 10–20 verified configurations with source URLs/page references for all populated matching attributes.
-
-- No unresolved contradictions or unsupported attribute combinations in records marked verified; unknown values remain explicitly marked.
-
-- Catalog loads reproducibly; schema checks pass; extraction errors and manual corrections are documented. Save a small gold set and extraction comparison report.
-
-- Expansion: record the actual count of distinct families, models and configurations and the coverage by manufacturer. Aim for 100–200 families; if unavailable, document the shortfall and limit evaluation claims. Expand only after pilot checks pass.
-
-- Data separation: collection methods and technical provenance documented; no DLC data or derivatives in the public corpus. DLC validation is optional, with a manufacturer-only fallback.
-
-If insufficient documents are accessible, substitute a manufacturer or report reduced coverage. If necessary, use a local demo with permitted data or a clearly labeled synthetic public demo. Never fabricate real product records.
+- Reproducible unified catalog, actual coverage counts and passing integrity tests. Account for all 8,519 source IDs, not necessarily 8,519 searchable or verified configurations.
+- Preserve existing six-PDF pilot and its 14 reference rows (including partial pairs), with review status and evidence; no unsupported claims of complete verification.
+- Documented evidence is sufficient for verified matching only when every mandatory requirement applies to the same configuration. Unknown or conflicting mandatory fields yield unverified status; known violations yield non-match. A product-level option alone does not establish a configuration.
+- Begin Phase 2 after Task 1.6; Tasks 1.7–1.8 enrich the catalog independently and are not prerequisites for matching/retrieval/interface. Report enrichment targets, actual achieved coverage and limitations separately.
 
 ## 4. Later phases — Implementation roadmap
 
-Proceed in order through Phase 5 for the MVP. Phases 6–7 are planned extensions and may change based on evidence. Add unit tests and update the README at every stage.
+Proceed through Phases 2–5 after the unified pilot catalog is ready; Tasks 1.7–1.8 can proceed in parallel. Phases 6–7 are planned extensions and may change based on evidence. Add unit tests and update the README at every stage.
 
 | **Phase** | **Work and design** | **Completion criterion** |
 | ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | 2\. Matching baseline | Define hard constraints versus preferences. Use SQL/Python to check each valid configuration. Unknown mandatory fields cannot pass; allow a separate unverified status. | Unit tests cover numeric boundaries, missing fields, contradictory settings and no-match cases. |
-| 3\. Hybrid retrieval | Index configuration-level text using BM25 and a pretrained embedding model (e.g., Sentence Transformers + FAISS). Use reciprocal rank fusion; preserve exact model identifiers. Compare to structured filtering. | Return reproducible candidate lists for each retrieval method, then verify all mandatory constraints. |
+| 3\. Hybrid retrieval | Index source-backed product and configuration text using BM25 and a pretrained embedding model (e.g., Sentence Transformers + FAISS). Use reciprocal rank fusion; preserve exact model identifiers. Compare to structured filtering. | Return reproducible candidate lists for each retrieval method, then verify all mandatory constraints on compatible evidence; keep unknowns separate. |
 | 4\. Product crossing and interface | Implement natural-language requirement extraction with explicit confirmation of ambiguity. Add reference model/configuration selection and cross-manufacturer comparison. Rank eligible candidates by stated preferences; show evidence and near misses separately. | Both workflows work end-to-end on real pilot data. The interface distinguishes verified, failed and unknown requirements. |
 | 5\. MVP evaluation and release | Freeze a test query set; compare baseline methods and manual research workflow. Package runnable app, tests, source manifest, README and demo examples. | Benchmark report and reproducible demo are complete. Limitations and failure cases are visible. |
 | 6\. Agentic orchestration (planned) | Use LangGraph for stateful requirement extraction, retrieval, evidence checking and bounded retries. Stop or ask for clarification when evidence is insufficient. | Test successful, ambiguous and no-match paths; compare reliability, cost and latency to the non-agentic version. |
@@ -145,7 +107,7 @@ Use deterministic checks for numerical and categorical requirements; model relev
 
 ### Evaluation design
 
-Create queries with explicit requirements and reference products from the verified catalog. Start with approximately 30 diverse queries, including no-match, missing-data, boundary and cross-configuration traps. Label eligible configurations independently of retrieval outputs; distinguish hard eligibility from graded preference. Treat constructed queries as synthetic tasks, not actual customer requests.
+Create queries with explicit requirements and reference products from the catalog; label eligible configurations independently using evidence, and distinguish incomplete evidence from confirmed non-matches. Start with approximately 30 diverse queries, including no-match, missing-data, boundary and cross-configuration traps. Label eligible configurations independently of retrieval outputs; distinguish hard eligibility from graded preference. Treat constructed queries as synthetic tasks, not actual customer requests.
 
 | **Question** | **Method / metric** |
 | ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
