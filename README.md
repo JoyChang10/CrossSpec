@@ -4,7 +4,7 @@ CrossSpec is a Python portfolio prototype for finding commercial recessed 2 × 4
 
 ## Current status
 
-CrossSpec has a Python workspace, a local DLC importer and profiler for private validation, and an independent pilot of six manufacturer specification PDFs from four manufacturers. The normalized catalog, extraction pipeline, and search are planned. Raw PDFs, DLC exports, and private reports stay under ignored `data/` paths.
+CrossSpec has a Python workspace, a local DLC importer and profiler for private validation, and an independent six-document manufacturer pilot with a first extraction benchmark. The normalized catalog and search are planned. Raw PDFs, DLC exports, and private reports stay under ignored `data/` paths.
 
 ## Setup and test
 
@@ -69,5 +69,18 @@ python -m src.ingestion.manufacturer_acquisition
 The downloader verifies the HTTP response, readable PDF structure, and scope and model evidence. It stores originals by checksum in `data/raw/manufacturers/`, records source references and revision history in `data/manufacturer_manifest.csv`, and writes `data/processed/manufacturer_collection.summary.json`. Reruns check local hashes and reuse verified copies. Use `--refresh` to check the explicit URLs for revised bytes. The status is nonzero if any listed source fails. Rejected attempts remain in the manifest, and denied sources can be replaced with independently verified manufacturer documents.
 
 After pilot validation, expand by enumerating distinct 2 × 4 ft families from manufacturer category and specification libraries, then review model and revision evidence before downloading. Use distributor catalogs only to find manufacturer leads. [Cooper MarketPro](https://www.cooperlighting.com/content/dam/cooper-lighting/resources/programs/marketpro/pdfs/marketpro-panels-troffers-catalog.pdf) · [TCP troffer category](https://www.tcpi.com/product-category/led-luminaires/volumetric-troffers/) · [TCP spec sheets](https://www.tcpi.com/tcp-distributor-hub/spec-sheets/) · [MaxLite ArcMax](https://www.maxlite.com/products/arcmax-troffer-selectable-controls-ready-g2/)
+
+## Specification extraction pilot
+
+With the local manufacturer manifest, original PDFs, and manually transcribed `data/validation/gold_configurations.csv` in place, run:
+
+```sh
+python -m src.extraction.specification_extractor
+python -m pytest tests/test_extraction_pilot.py
+```
+
+PyMuPDF captures page text and pdfplumber captures tables with one-based page, table and row locators. The pilot maps four reviewed layouts to configuration candidates, retaining raw text, normalized values and qualifiers for populated observations. PDF pages without a reviewed template still appear in the raw evidence. The extractor leaves unmapped attributes null and withholds contradictory settings. Independent CCT options are kept separate from documented watt–lumen pairs.
+
+The local `data/validation/extraction_pilot/` folder contains page evidence, candidates, extraction issues, the comparison report, visual inspection notes, and the separate manual correction log. The comparison distinguishes missing predictions from incorrect values and unknown reference fields. The reference set is pending independent owner review. The benchmark measures these pilot layouts and will need new documents to establish performance on unseen layouts.
 
 The [project plan](docs/PROJECT_PLAN.md) defines the scope. The [progress log](docs/PROGRESS.md) records setup and validation results.
